@@ -25,7 +25,7 @@ function signOut(why){key=null;store.set('wd-key',null);device?.destroy();device
 async function ready(){
  const t=await pass(key);
  if(device){device.updateToken(t);return device}
- device=new Twilio.Device(t,{codecPreferences:['opus','pcmu'],closeProtection:true,tokenRefreshMs:60000,logLevel:'error'});
+ device=new Twilio.Device(t,{codecPreferences:['opus','pcmu'],closeProtection:true,maxCallSignalingTimeoutMs:30000,tokenRefreshMs:60000,logLevel:'error'});
  device.on('tokenWillExpire',async()=>{try{device?.updateToken(await pass(key))}catch{}});
  device.on('error',e=>{if(!call)say(why(e))});
  return device;
@@ -39,7 +39,7 @@ function hint(){
 }
 // Install prompt: shown only when the browser says the page can be installed. "Not now" hides it for a week.
 let offer=null;
-function banner(){$('inst').hidden=!offer||!key||!!call||Date.now()<store.get('wd-later',0)}
+function banner(){$('inst').hidden=!offer||!key||!!call||Date.now()<store.get('wd-later',0);$('sound').hidden=!key||!$('in').options[1]}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();offer=e;banner()});
 addEventListener('appinstalled',()=>{offer=null;banner()});
 function view(){banner();
@@ -53,23 +53,55 @@ function view(){banner();
 const state=t=>$('state').textContent=t;
 async function awake(on){try{if(on)lock=await navigator.wakeLock?.request('screen');else{await lock?.release();lock=null}}catch{}}
 
+// Sound. On Android the browser plays the call through whichever microphone is chosen, so one list covers both.
+// Device names are only readable after the microphone has been allowed once.
+const mob=/Android/i.test(navigator.userAgent),head=/bluetooth|wired|usb|headset|headphone|airpods|buds/i;
+let ins=[],outs=[],using=null;
+const plain=l=>mob?({'Speakerphone':'Phone speaker','Headset earpiece':'Phone earpiece'}[l]||l):l;
+const pick=()=>{const w=store.get('wd-in',null);return ins.find(d=>d.label===w)||(mob&&ins.find(d=>head.test(d.label)&&!/earpiece/i.test(d.label)))||null};
+async function devices(){
+ let l=[];try{l=await navigator.mediaDevices.enumerateDevices()}catch{}
+ const real=k=>l.filter(d=>d.kind===k&&d.label&&!['default','communications'].includes(d.deviceId));
+ ins=real('audioinput');outs=device?.audio?.isOutputSelectionSupported&&!mob?real('audiooutput'):[];
+ const fill=(s,list,saved,auto)=>{$(s).replaceChildren(...[['',auto],...list.map(d=>[d.label,plain(d.label)])].map(([v,t])=>{const o=el('option','',t);o.value=v;return o}));$(s).value=list.some(d=>d.label===saved)?saved:''};
+ fill('in',ins,store.get('wd-in',null),mob?'Automatic (headset first)':'Default');fill('out',outs,store.get('wd-out',null),'Default');
+ $('in-l').firstChild.textContent=mob?'Sound':'Microphone';$('out-l').hidden=!outs.length;$('sound').hidden=!key||!ins.length;
+}
+// Moves a call that is under way to the chosen device.
+async function route(){
+ if(!call||!device?.audio)return;const d=pick(),id=d?.deviceId||(using&&'default');
+ if(id&&id!==using)for(let n=0;n<4;n++){try{await device.audio.setInputDevice(id);using=id;break}catch(e){if(n===3)say(`Could not switch to ${d?plain(d.label):'the default microphone'}.`);await new Promise(r=>setTimeout(r,250))}}
+ const o=outs.find(x=>x.label===store.get('wd-out',null));if(outs.length)try{await device.audio.speakerDevices.set(o?o.deviceId:'default')}catch{}
+}
+navigator.mediaDevices?.addEventListener?.('devicechange',async()=>{await devices();route()});
+$('in').onchange=()=>{store.set('wd-in',$('in').value||null);route()};$('out').onchange=()=>{store.set('wd-out',$('out').value||null);route()};
+
+// While a call is on: hold a lock so the browser does not put the page to sleep, and give the phone's own controls a hang-up and mute.
+let release=null;
+function hold(on,name){
+ if(on){navigator.locks?.request('call',()=>new Promise(r=>{release=r})).catch(()=>{})}else{release?.();release=null}
+ const m=navigator.mediaSession;if(!m)return;
+ try{m.metadata=on?new MediaMetadata({title:name,artist:'Ola.Ski Dialer',artwork:[{src:'icon-512.png',sizes:'512x512',type:'image/png'}]}):null;m.playbackState=on?'playing':'none'}catch{}
+ for(const[a,f]of[['hangup',()=>call?.disconnect()],['togglemicrophone',()=>$('mute').click()]])try{m.setActionHandler(a,on?f:null)}catch{}
+}
+
 async function start(){
  const to=norm($('num').value);if(busy||call||!allowed(to))return;
  busy=true;say();hint();
  try{
-  const d=await ready(),c=await d.connect({params:{To:to}});
+  const d=await ready();await devices();const w=pick(),c=await d.connect({params:{To:to},rtcConstraints:{audio:w?{deviceId:{ideal:w.deviceId}}:true}});using=w?.deviceId||null;
   call=c;meta={to,at:Date.now(),since:0,error:''};$('who').textContent=label(to);state('Connecting');$('mute').textContent='Mute';$('mute').setAttribute('aria-pressed','false');
   c.on('ringing',()=>state('Ringing'));
   c.on('accept',()=>{meta.since=Date.now();state('0:00');tick=setInterval(()=>state(dur(Math.round((Date.now()-meta.since)/1000))),1000)});
   c.on('reconnecting',()=>say('The connection is weak. Reconnecting.'));c.on('reconnected',()=>say());
   c.on('error',e=>{meta.error=why(e);say(meta.error)});
   for(const e of['disconnect','cancel','reject'])c.on(e,()=>done(c));
-  awake(true);
+  awake(true);hold(true,label(to));devices().then(route);
  }catch(e){if(e.denied)signOut('Your access key no longer works. Sign in again.');else say(why(e))}
  busy=false;view();
 }
 function done(c){
- if(call!==c)return;clearInterval(tick);awake(false);
+ if(call!==c)return;clearInterval(tick);awake(false);hold(false);using=null;device?.audio?.unsetInputDevice?.().catch(()=>{});
  const result=meta.since?dur(Math.round((Date.now()-meta.since)/1000)):meta.error?'Failed':'Not answered';
  calls=[{to:meta.to,at:meta.at,result},...calls].slice(0,30);store.set('wd-calls',calls);
  const t=label(meta.to);call=null;meta=null;view();$('hint').textContent=`Call to ${t} ended. ${result}.`;
@@ -105,5 +137,5 @@ async function scan(){
 }
 addEventListener('hashchange',scan);
 if(!window.Twilio?.Device)say('The calling part did not load. Reload the page.');
-view();scan();
+view();scan();devices();
 }

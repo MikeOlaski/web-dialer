@@ -50,3 +50,5 @@ form input{height:50px;width:100%;border:1.5px solid #ffffffb0;border-radius:8px
 #inst{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:5;max-width:440px;margin:auto;display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:4px 10px;align-items:center;background:#fff;color:var(--night);padding:10px 12px;border-radius:14px;box-shadow:0 6px 24px #0007;font-size:14px;line-height:1.3}
 #inst img{border-radius:10px;display:block}#inst button{font-weight:700;padding:0 4px;white-space:nowrap}#inst #inst-yes{background:var(--sun);color:#2a1200;border-radius:22px;padding:0 16px}
 body:has(#inst:not([hidden])) .dial{padding-bottom:86px}
+#sound{display:grid;gap:8px;padding-top:12px}#sound label{display:flex;align-items:center;gap:12px;font-size:14px}#sound span{flex:none}
+#sound select{flex:1;min-width:0;height:44px;font:inherit;color:#fff;background:#0b1c22a6;border:1.5px solid var(--line);border-radius:8px;padding:0 10px;text-overflow:ellipsis}
