@@ -37,14 +37,8 @@ function hint(){
  $('hint').textContent=!v?'Calls use this device\u2019s microphone and speaker.':!n?'Start with + and the country code, or type 10 digits for the US or Canada.':allowed(n)?label(n):'Only US, Canadian and Slovak numbers can be called.';
  $('call').disabled=busy||!allowed(n);$('call').textContent=busy?'Connecting':'Call';
 }
-// Install button: Chrome's own install window when it offers one, written steps on Android when it does not.
-let offer=null,installed=matchMedia('(display-mode: standalone)').matches;
-const android=/Android/i.test(navigator.userAgent);
-function chip(){const b=$('install');b.hidden=installed||!!call||!(offer||android);b.textContent=android&&!key?'Install on Android':'Install app';if(b.hidden)$('how').hidden=true}
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();offer=e;$('how').hidden=true;chip()});
-addEventListener('appinstalled',()=>{installed=true;offer=null;chip()});
 function view(){
- $('login').hidden=!!key;$('forget').hidden=!key||!!call;chip();$('side').hidden=!key;$('pad').hidden=!key||!!call;$('live').hidden=!call;hint();
+ $('login').hidden=!!key;$('forget').hidden=!key||!!call;$('side').hidden=!key;$('pad').hidden=!key||!!call;$('live').hidden=!call;hint();
  const row=(title,sub,number,extra=[])=>{const d=el('div','row'),b=el('button','pick');b.append(el('b','',title),el('span','',sub));b.onclick=()=>{if(call)return;$('num').value=nice(number);hint();scrollTo({top:0});$('call').focus()};d.append(b,...extra);return d};
  const fill=(box,items,none)=>box.replaceChildren(...(items.length?items:[el('p','none',none)]));
  fill($('contacts'),[...contacts].sort((a,b)=>a.name.localeCompare(b.name)).map(c=>{const x=el('button','txt','Delete');x.setAttribute('aria-label','Delete '+c.name);
@@ -81,7 +75,6 @@ pad('keys',['1','2','3','4','5','6','7','8','9','+','0','⌫'],k=>{const n=$('nu
 pad('tones',['1','2','3','4','5','6','7','8','9','*','0','#'],k=>call?.sendDigits(k));
 $('num').oninput=hint;$('num').onkeydown=e=>{if(e.key==='Enter')start()};$('call').onclick=start;$('end').onclick=()=>{if(call)call.disconnect()};
 $('mute').onclick=()=>{if(!call)return;const m=!call.isMuted();call.mute(m);$('mute').textContent=m?'Muted':'Mute';$('mute').setAttribute('aria-pressed',m)};
-$('install').onclick=async()=>{if(!offer){$('how').hidden=!$('how').hidden;return}const o=offer;offer=null;try{await o.prompt();if((await o.userChoice).outcome==='accepted')installed=true}catch{$('how').hidden=false}chip()};
 $('forget').onclick=()=>signOut('Signed out on this device. Contacts and recent calls stay here.');
 $('login').onsubmit=async e=>{e.preventDefault();$('enter').disabled=true;say();try{const k=$('key').value.trim().replace(/^WEB_DIALER_KEY=/,''),n=k.toLowerCase().replace(/[^a-z2-7]/g,'').length;
  if(n!==20)throw Error(`The key is 5 groups of 4 letters and numbers, like abcd-efgh-ijkl-mnop-qrst. What you entered is ${n<20?'too short':'too long'}. Clear the box and paste it again.`);await pass(k);key=k;store.set('wd-key',k);$('key').value=''}catch(x){say(x.message)}$('enter').disabled=false;view()};
