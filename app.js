@@ -37,7 +37,12 @@ function hint(){
  $('hint').textContent=!v?'Calls use this device\u2019s microphone and speaker.':!n?'Start with + and the country code, or type 10 digits for the US or Canada.':allowed(n)?label(n):'Only US, Canadian and Slovak numbers can be called.';
  $('call').disabled=busy||!allowed(n);$('call').textContent=busy?'Connecting':'Call';
 }
-function view(){
+// Install prompt: shown only when the browser says the page can be installed. "Not now" hides it for a week.
+let offer=null;
+function banner(){$('inst').hidden=!offer||!key||!!call||Date.now()<store.get('wd-later',0)}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();offer=e;banner()});
+addEventListener('appinstalled',()=>{offer=null;banner()});
+function view(){banner();
  $('login').hidden=!!key;$('forget').hidden=!key||!!call;$('side').hidden=!key;$('pad').hidden=!key||!!call;$('live').hidden=!call;hint();
  const row=(title,sub,number,extra=[])=>{const d=el('div','row'),b=el('button','pick');b.append(el('b','',title),el('span','',sub));b.onclick=()=>{if(call)return;$('num').value=nice(number);hint();scrollTo({top:0});$('call').focus()};d.append(b,...extra);return d};
  const fill=(box,items,none)=>box.replaceChildren(...(items.length?items:[el('p','none',none)]));
@@ -75,6 +80,8 @@ pad('keys',['1','2','3','4','5','6','7','8','9','+','0','⌫'],k=>{const n=$('nu
 pad('tones',['1','2','3','4','5','6','7','8','9','*','0','#'],k=>call?.sendDigits(k));
 $('num').oninput=hint;$('num').onkeydown=e=>{if(e.key==='Enter')start()};$('call').onclick=start;$('end').onclick=()=>{if(call)call.disconnect()};
 $('mute').onclick=()=>{if(!call)return;const m=!call.isMuted();call.mute(m);$('mute').textContent=m?'Muted':'Mute';$('mute').setAttribute('aria-pressed',m)};
+$('inst-no').onclick=()=>{store.set('wd-later',Date.now()+6048e5);banner()};
+$('inst-yes').onclick=async()=>{const o=offer;offer=null;banner();try{await o.prompt()}catch{say('Open the browser menu and choose Add to Home screen.')}};
 $('forget').onclick=()=>signOut('Signed out on this device. Contacts and recent calls stay here.');
 $('login').onsubmit=async e=>{e.preventDefault();$('enter').disabled=true;say();try{const k=$('key').value.trim().replace(/^WEB_DIALER_KEY=/,''),n=k.toLowerCase().replace(/[^a-z2-7]/g,'').length;
  if(n!==20)throw Error(`The key is 5 groups of 4 letters and numbers, like abcd-efgh-ijkl-mnop-qrst. What you entered is ${n<20?'too short':'too long'}. Clear the box and paste it again.`);await pass(k);key=k;store.set('wd-key',k);$('key').value=''}catch(x){say(x.message)}$('enter').disabled=false;view()};
