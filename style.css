@@ -85,9 +85,13 @@ body[data-tab=keypad] .side,body:not([data-tab=keypad]) .dial,body[data-tab=rece
 body[data-mode=text] .dial{height:100svh}body[data-mode=text] .in{min-height:0;max-width:440px}
 body[data-mode=text] #pad{flex:1;min-height:0;display:flex;flex-direction:column;margin:0}
 @media(max-width:759px){body:has(#body:focus) #tabs,body:has(#body:focus) #mode{display:none}body:has(#body:focus){--foot:0px}}
-#ola{border:0;padding:20px;width:100%;height:100%;max-width:none;max-height:none;color:#fff;background:linear-gradient(#0b1c22c7,#0b1c22a6 40%,#0b1c22e6),url(wave.webp) 44% 50%/cover;text-align:center}
-#ola[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
-#ola img{border-radius:50%;border:3px solid #fff}#ola h2{font-size:34px;margin-top:10px}#ola-state{margin:0;max-width:320px;min-height:72px;font-variant-numeric:tabular-nums}
-#ola-x{position:absolute;top:14px;right:14px;width:48px;height:48px;display:grid;place-items:center}
-.ola-b{width:100%;max-width:320px}
+#ola{border:0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));width:100%;height:100%;max-width:none;max-height:none;color:#fff;background:linear-gradient(#0b1c22e0,#0b1c22c7 40%,#0b1c22f0),url(wave.webp) 44% 50%/cover}
+#ola[open]{display:flex;flex-direction:column;align-items:center;gap:12px}#ola>*:not(#ola-x){width:100%;max-width:560px}
+.ola-t{display:flex;align-items:center;gap:12px;padding-right:52px;min-height:56px}.ola-t img{border-radius:50%;border:2px solid #fff;flex:none}.ola-t h2{font-size:22px;margin:0;line-height:1.2}#ola-state{margin:0;font-size:14px;color:#c9dadd;font-variant-numeric:tabular-nums}
+#ola-x{position:absolute;top:18px;right:12px;width:48px;height:48px;display:grid;place-items:center}
+#ola-log{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px}#ola-log a{color:inherit;overflow-wrap:anywhere}
+#ola-ask{display:grid;gap:8px}#ola-ask button{min-height:46px;text-align:left;padding:8px 16px;border:1.5px solid var(--line);border-radius:12px;background:#0b1c22a6;font-size:15px}
+#ola-form{display:flex;gap:8px;align-items:flex-end;padding:0}#ola-form button{height:46px;padding:0 18px;border-radius:23px;background:var(--sun);color:#2a1200;font-weight:700}#ola-form button:disabled{opacity:.6}
+#ola-in{flex:1;min-width:0;min-height:46px;resize:none;font:inherit;color:#fff;background:#0b1c22d9;border:1.5px solid #ffffffb0;border-radius:23px;padding:10px 16px;line-height:1.4}#ola-in::placeholder{color:#c9dadd}
+#ola .big{margin-top:0}[hidden]{display:none!important}
 #ola-w{display:none}@media(min-width:760px){#ola-w{display:inline}}

@@ -21,7 +21,7 @@ async function pass(k){
  if(!r.ok)throw Error('The sign-in service did not answer. Try again in a minute.');
  return (await r.json()).token;
 }
-function signOut(why){key=null;store.set('wd-key',null);device?.destroy();device=null;say(why);view()}
+function signOut(why){key=null;olaClear();$('ola').close();store.set('wd-key',null);device?.destroy();device=null;say(why);view()}
 async function ready(){
  const t=await pass(key);
  if(device){device.updateToken(t);return device}
@@ -73,7 +73,7 @@ addEventListener('appinstalled',()=>{offer=null;banner()});
 // Footer: one screen at a time on a phone. On a wide window everything is visible and the footer is hidden by the stylesheet.
 function go(t){document.body.dataset.tab=t;for(const b of $('tabs').children)b.dataset.to===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');scrollTo(0,0)}
 for(const b of $('tabs').children)b.onclick=()=>b.dataset.to==='ola'?openOla():go(b.dataset.to);
-function openOla(){$('ola-state').textContent='The assistant that answers your job line. It will treat you like any caller.';olaUi();$('ola').showModal()}
+function openOla(){if(!sess&&!olaBusy)olaLine('Your private assistant');olaUi();$('ola').showModal();$('ola-log').scrollTop=1e9}
 function view(){banner();$('tabs').hidden=!key||!!call;if(!key||call)go('keypad');
  $('login').hidden=!!key;$('dots').hidden=!key;$('ola-w').hidden=!key||!!call;$('forget').hidden=!!call;if(!key)$('menu').close();$('side').hidden=!key;$('pad').hidden=!key||!!call;$('live').hidden=!call;hint();
  const row=(title,sub,number,extra=[])=>{const d=el('div','row'),b=el('button','pick');b.append(el('b','',title),el('span','',sub));b.onclick=()=>{if(call)return;$('num').value=nice(number);hint();go('keypad');if(mode==='text')texts();else $('call').focus()};d.append(b,...extra);return d};
@@ -117,27 +117,62 @@ function hold(on,name){
  for(const[a,f]of[['hangup',()=>{call?.disconnect();sess?.endSession()}],['togglemicrophone',()=>$(sess?'ola-mute':'mute').click()]])try{m.setActionHandler(a,on?f:null)}catch{}
 }
 
-// Ola: the ElevenLabs agent that answers the job line, opened directly over the internet (no phone call).
-// Its library is large, so it is only loaded the first time Ola is used.
-let sess=null,olaBusy=false,olaQuiet=false,olaTick=0;
+// Ola: Mike's private assistant (an ElevenLabs agent of its own, not the one that answers the job line).
+// It knows nothing by itself: its tools run here, in the signed-in page, and ask /desk.
+// Typing opens a text-only session (chat); Talk to Ola opens a voice one (sess). The library is large, so it loads on first use.
+let sess=null,chat=null,olaBusy=false,olaQuiet=false,olaTick=0,olaWait=0,echo='';
+const said=[];
 const lib=()=>window.ElevenLabsClient?Promise.resolve():new Promise((ok,no)=>{const s=el('script');s.src='elevenlabs-client-1.45.0.js';s.onload=ok;s.onerror=()=>{s.remove();no(Error('Ola did not load. Check your internet and try again.'))};document.head.append(s)});
-function olaUi(){$('ola-live').hidden=!sess;$('ola-go').hidden=!!sess;$('ola-go').disabled=olaBusy;$('ola-go').textContent=olaBusy?'Connecting':'Talk to Ola';$('ola-mute').textContent=olaQuiet?'Muted':'Mute';$('ola-mute').setAttribute('aria-pressed',olaQuiet)}
+const olaLine=t=>$('ola-state').textContent=t;
+function olaUi(){$('ola-live').hidden=!sess;$('ola-go').hidden=!!sess;$('ola-go').disabled=$('ola-send').disabled=olaBusy;$('ola-go').textContent=olaBusy?'Connecting':'Talk to Ola';$('ola-mute').textContent=olaQuiet?'Muted':'Mute';$('ola-mute').setAttribute('aria-pressed',olaQuiet);$('ola-ask').hidden=!!said.length}
+function bubble(out,text){
+ text=String(text||'').trim();if(!text)return;said.push(`${out?'Mike':'Ola'}: ${text}`);
+ const d=el('div','b'+(out?' out':'')),p=el('p');
+ for(const part of text.split(/(https:\/\/[^\s<>"]+[^\s<>".,;:!?)\]])/)){if(/^https:\/\//.test(part)){const a=el('a','',part);a.href=part;a.target='_blank';a.rel='noopener noreferrer';p.append(a)}else p.append(part)}
+ d.append(p);$('ola-log').append(d);$('ola-log').scrollTop=1e9;olaUi();
+}
+const desk=async(what,b={})=>{olaLine({calls:'Checking your calls',scout:'Checking the scout',read:'Reading the job',save:'Saving the job',jobs:'Checking your shortlist'}[what]);
+ try{return JSON.stringify(await texting({...Object.fromEntries(Object.entries(b||{}).filter(([,v])=>v!=null)),do:what},'desk'))}catch(e){return JSON.stringify({error:e.message})}};
+const olaTools={check_calls:p=>desk('calls',{days:p?.days}),check_scout:()=>desk('scout'),read_job:p=>desk('read',{url:p?.url}),save_job:p=>desk('save',p),list_saved_jobs:()=>desk('jobs')};
+const olaSession=async more=>{await lib();const{agent}=await texting({},'ola');
+ return ElevenLabsClient.Conversation.startSession({agentId:agent,clientTools:olaTools,...more})};
+// A new session starts blank, so it is told what was said just before.
+const recap=(s,upTo)=>{const t=said.slice(0,upTo).slice(-10).join('\n').slice(-6000);if(t)s.sendContextualUpdate('Earlier in this same chat with Mike:\n'+t)};
+function olaIdle(){clearTimeout(olaWait);if(!sess)olaLine('Ready')}
+async function tell(text){
+ text=text.trim();if(!text||olaBusy||call||busy)return;
+ const before=said.length;bubble(true,text);$('ola-in').value='';$('ola-in').oninput();
+ if(sess){echo=text;sess.sendUserMessage(text);return}
+ olaLine('Thinking');clearTimeout(olaWait);olaWait=setTimeout(()=>olaLine('Ola is taking longer than usual. You can ask again.'),60000);
+ try{
+  if(!chat){olaBusy=true;olaUi();let s=null,gone=false;
+   s=await olaSession({connectionType:'websocket',textOnly:true,overrides:{conversation:{textOnly:true}},onMessage:m=>{if(m.source!=='user'){bubble(false,m.message);olaIdle()}},
+    onError:m=>{clearTimeout(olaWait);olaLine(`Ola stopped: ${m}`)},onDisconnect:d=>{gone=true;if(chat===s)chat=null;if(d?.reason==='error'){clearTimeout(olaWait);olaLine('Ola was cut off. Send your message again.')}}});
+   if(gone)throw Error('Ola did not answer. Try again.');
+   if(!key){s.endSession();return}
+   chat=s;recap(s,before)}
+  chat.sendUserMessage(text);
+ }catch(e){clearTimeout(olaWait);chat=null;if(e.denied)signOut('Your access key no longer works. Sign in again.');else olaLine(e.message||'Ola did not answer. Try again.')}
+ olaBusy=false;olaUi();
+}
 async function talk(){
  if(busy||call||sess||olaBusy)return;
- const line=t=>$('ola-state').textContent=t;let since=0,mode2='Listening',over=false,err='';
- const show=()=>line(`${mode2} ${dur(Math.round((Date.now()-since)/1000))}`);
- const end=()=>{if(over)return;over=true;clearInterval(olaTick);sess=null;olaQuiet=false;awake(false);hold(false);olaUi();line(err||(since?`Ended after ${dur(Math.round((Date.now()-since)/1000))}.`:'Ola did not answer. Try again.'))};
- olaBusy=true;olaUi();line('Connecting');
+ let since=0,mode2='Listening',over=false,err='';
+ const show=()=>olaLine(`${mode2} ${dur(Math.round((Date.now()-since)/1000))}`);
+ const end=()=>{if(over)return;over=true;clearInterval(olaTick);sess=null;olaQuiet=false;awake(false);hold(false);olaUi();olaLine(err||(since?`Ended after ${dur(Math.round((Date.now()-since)/1000))}.`:'Ola did not answer. Try again.'))};
+ olaBusy=true;clearTimeout(olaWait);chat?.endSession();chat=null;olaUi();olaLine('Connecting');
  try{
-  await lib();const{agent}=await texting({},'ola');await devices();const w=pick();
-  const s=await ElevenLabsClient.Conversation.startSession({agentId:agent,connectionType:'webrtc',workletPaths:{rawAudioProcessor:'rawAudioProcessor.js',audioConcatProcessor:'audioConcatProcessor.js'},...(w&&{inputDeviceId:w.deviceId}),
+  await devices();const w=pick();
+  const s=await olaSession({connectionType:'webrtc',workletPaths:{rawAudioProcessor:'rawAudioProcessor.js',audioConcatProcessor:'audioConcatProcessor.js'},...(w&&{inputDeviceId:w.deviceId}),
+   onMessage:m=>{const me=m.source==='user';if(me&&echo&&m.message.trim()===echo){echo='';return}bubble(me,m.message)},
    onModeChange:m=>{mode2=m.mode==='speaking'?'Ola is speaking':'Listening';if(since&&!over)show()},onError:m=>{err=`Ola stopped: ${m}`},onDisconnect:d=>{if(d?.reason!=='error')err='';end()}});
   if(over)throw Error(err||'Ola did not answer. Try again.');
   sess=s;since=Date.now();
-  if(!$('ola').open)await s.endSession();else{olaTick=setInterval(show,1000);show();awake(true);hold(true,'Ola');devices()}
- }catch(e){over=true;sess=null;line(/NotAllowed|Permission/i.test(e.name+e.message)?why({code:31401}):/NotFound/.test(e.name)?why({code:31402}):e.message||'Ola did not answer. Try again.')}
+  if(!$('ola').open)await s.endSession();else{recap(s,said.length);olaTick=setInterval(show,1000);show();awake(true);hold(true,'Ola');devices()}
+ }catch(e){over=true;sess=null;olaLine(/NotAllowed|Permission/i.test(e.name+e.message)?why({code:31401}):/NotFound/.test(e.name)?why({code:31402}):e.message||'Ola did not answer. Try again.')}
  olaBusy=false;olaUi();
 }
+function olaClear(){sess?.endSession();chat?.endSession();chat=null;clearTimeout(olaWait);said.length=0;$('ola-log').replaceChildren()}
 
 async function start(){
  const to=norm($('num').value);if(busy||call||sess||!allowed(to))return;
@@ -173,7 +208,10 @@ $('compose').onsubmit=async e=>{e.preventDefault();const to=norm($('num').value)
  sending=false;$('send').disabled=false;$('send').textContent='Send'};
 $('dots').onclick=()=>{devices();$('menu').showModal()};$('menu-x').onclick=()=>$('menu').close();$('menu').onclick=e=>{if(e.target===$('menu'))$('menu').close()};
 $('num').onkeydown=e=>{if(e.key==='Enter'){if(mode==='call')start();else $('num').blur()}};$('call').onclick=()=>start();$('ola-w').onclick=openOla;$('ola-go').onclick=talk;$('ola-end').onclick=()=>sess?.endSession();$('ola-x').onclick=()=>$('ola').close();
-$('ola').onclose=()=>sess?.endSession();$('ola-mute').onclick=()=>{if(!sess)return;olaQuiet=!olaQuiet;sess.setMicMuted(olaQuiet);olaUi()};
+$('ola').onclose=()=>sess?.endSession();$('ola-form').onsubmit=e=>{e.preventDefault();tell($('ola-in').value)};
+$('ola-in').oninput=()=>{const t=$('ola-in');t.style.height='auto';t.style.height=Math.min(t.scrollHeight+3,140)+'px'};$('ola-in').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!mob&&!e.isComposing){e.preventDefault();tell($('ola-in').value)}};
+for(const b of $('ola-ask').children)b.onclick=()=>tell(b.textContent);
+$('ola-mute').onclick=()=>{if(!sess)return;olaQuiet=!olaQuiet;sess.setMicMuted(olaQuiet);olaUi()};
 $('end').onclick=()=>{if(call)call.disconnect()};
 $('mute').onclick=()=>{if(!call)return;const m=!call.isMuted();call.mute(m);$('mute').textContent=m?'Muted':'Mute';$('mute').setAttribute('aria-pressed',m);};
 $('inst-no').onclick=()=>{store.set('wd-later',Date.now()+6048e5);banner()};
