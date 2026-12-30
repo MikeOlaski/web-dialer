@@ -1,11 +1,11 @@
 {
- "name": "Web dialer",
+ "name": "Ola.Ski Dialer",
  "short_name": "Dialer",
  "start_url": "index.html",
  "scope": "./",
  "display": "standalone",
- "background_color": "#d92b3a",
- "theme_color": "#d92b3a",
+ "background_color": "#0b1c22",
+ "theme_color": "#0b1c22",
  "icons": [
   {
    "src": "icon-192.png",
