@@ -34,7 +34,7 @@ const why=e=>({31401:'The microphone is blocked. Allow it for this site in your 
 
 function hint(){
  const v=$('num').value,n=norm(v);
- $('hint').textContent=!v?'Calls use this device\u2019s microphone and speaker.':!n?'Start with + and the country code, or type 10 digits for the US or Canada.':allowed(n)?label(n):'Only US, Canadian and Slovak numbers can be called.';
+ $('hint').textContent=!v?'':!n?'Start with + and the country code, or type 10 digits for the US or Canada.':allowed(n)?label(n):'Only US, Canadian and Slovak numbers can be called.';
  $('call').disabled=busy||!allowed(n);$('call').textContent=busy?'Connecting':'Call';
 }
 // Install prompt: shown only when the browser says the page can be installed. "Not now" hides it for a week.
@@ -42,9 +42,12 @@ let offer=null;
 function banner(){$('inst').hidden=!offer||!key||!!call||Date.now()<store.get('wd-later',0);$('sound').hidden=!key||!$('in').options[1]}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();offer=e;banner()});
 addEventListener('appinstalled',()=>{offer=null;banner()});
-function view(){banner();
+// Footer: one screen at a time on a phone. On a wide window everything is visible and the footer is hidden by the stylesheet.
+function go(t){document.body.dataset.tab=t;for(const b of $('tabs').children)b.dataset.to===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');scrollTo(0,0)}
+for(const b of $('tabs').children)b.onclick=()=>go(b.dataset.to);
+function view(){banner();$('tabs').hidden=!key||!!call;if(!key||call)go('keypad');
  $('login').hidden=!!key;$('forget').hidden=!key||!!call;$('side').hidden=!key;$('pad').hidden=!key||!!call;$('live').hidden=!call;hint();
- const row=(title,sub,number,extra=[])=>{const d=el('div','row'),b=el('button','pick');b.append(el('b','',title),el('span','',sub));b.onclick=()=>{if(call)return;$('num').value=nice(number);hint();scrollTo({top:0});$('call').focus()};d.append(b,...extra);return d};
+ const row=(title,sub,number,extra=[])=>{const d=el('div','row'),b=el('button','pick');b.append(el('b','',title),el('span','',sub));b.onclick=()=>{if(call)return;$('num').value=nice(number);hint();go('keypad');$('call').focus()};d.append(b,...extra);return d};
  const fill=(box,items,none)=>box.replaceChildren(...(items.length?items:[el('p','none',none)]));
  fill($('contacts'),[...contacts].sort((a,b)=>a.name.localeCompare(b.name)).map(c=>{const x=el('button','txt','Delete');x.setAttribute('aria-label','Delete '+c.name);
   x.onclick=()=>{if(x.textContent==='Delete'){x.textContent='Confirm';setTimeout(()=>x.textContent='Delete',4000);return}contacts=contacts.filter(o=>o!==c);store.set('wd-contacts',contacts);view()};return row(c.name,nice(c.number),c.number,[x])}),'No contacts on this device yet.');
@@ -104,7 +107,7 @@ function done(c){
  if(call!==c)return;clearInterval(tick);awake(false);hold(false);using=null;device?.audio?.unsetInputDevice?.().catch(()=>{});
  const result=meta.since?dur(Math.round((Date.now()-meta.since)/1000)):meta.error?'Failed':'Not answered';
  calls=[{to:meta.to,at:meta.at,result},...calls].slice(0,30);store.set('wd-calls',calls);
- const t=label(meta.to);call=null;meta=null;view();$('hint').textContent=`Call to ${t} ended. ${result}.`;
+ call=null;meta=null;view();$('hint').textContent=`Call ended. ${result}.`;
 }
 
 const pad=(box,keys,press)=>$(box).append(...keys.map(k=>{const b=el('button','',k);b.type='button';if(k==='⌫')b.setAttribute('aria-label','Delete last digit');b.onclick=()=>press(k);return b}));
@@ -118,8 +121,8 @@ $('forget').onclick=()=>signOut('Signed out on this device. Contacts and recent 
 $('login').onsubmit=async e=>{e.preventDefault();$('enter').disabled=true;say();try{const k=$('key').value.trim().replace(/^WEB_DIALER_KEY=/,''),n=k.toLowerCase().replace(/[^a-z2-7]/g,'').length;
  if(n!==20)throw Error(`The key is 5 groups of 4 letters and numbers, like abcd-efgh-ijkl-mnop-qrst. What you entered is ${n<20?'too short':'too long'}. Clear the box and paste it again.`);await pass(k);key=k;store.set('wd-key',k);$('key').value=''}catch(x){say(x.message)}$('enter').disabled=false;view()};
 $('show').onchange=()=>{$('key').type=$('show').checked?'text':'password'};
-$('add').onclick=()=>{$('c-num').value=$('num').value;$('cform').hidden=false;$('c-name').focus()};$('ccancel').onclick=()=>{$('cform').hidden=true;$('cform').reset()};
-$('cform').onsubmit=e=>{e.preventDefault();const number=norm($('c-num').value),name=$('c-name').value.trim();if(!name||!number)return say('Give a name, and a number with + and the country code.');contacts=[...contacts.filter(c=>c.number!==number),{name,number}];store.set('wd-contacts',contacts);say();$('cform').hidden=true;$('cform').reset();view()};
+$('add').onclick=()=>{$('c-num').value=$('num').value;$('cform').hidden=false;$('c-name').focus()};$('ccancel').onclick=()=>{$('cerr').hidden=true;$('cform').hidden=true;$('cform').reset()};
+$('cform').onsubmit=e=>{e.preventDefault();const number=norm($('c-num').value),name=$('c-name').value.trim();if(!name||!number){$('cerr').textContent='Give a name, and a number with + and the country code.';$('cerr').hidden=false;return};contacts=[...contacts.filter(c=>c.number!==number),{name,number}];store.set('wd-contacts',contacts);$('cerr').hidden=true;$('cform').hidden=true;$('cform').reset();view()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&call)awake(true)});
 // QR sign-in: the code sits after the # so it is never sent as part of the web address, and is removed from the address bar at once.
 async function scan(){
@@ -137,5 +140,5 @@ async function scan(){
 }
 addEventListener('hashchange',scan);
 if(!window.Twilio?.Device)say('The calling part did not load. Reload the page.');
-view();scan();devices();
+go('keypad');view();scan();devices();
 }
