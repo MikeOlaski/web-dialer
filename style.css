@@ -1,0 +1,39 @@
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1c0b0d);--ink:light-dark(#24090c,#ffeceb);--soft:light-dark(#76494d,#d3a3a5);--line:light-dark(#ecd9d8,#47232a);--red:light-dark(#d92b3a,#4a121b);--key:light-dark(#fff,#6b202c);--keyink:light-dark(#24090c,#fff);--go:light-dark(#24090c,#ffcf3f);--goink:light-dark(#fff,#24090c);--field:light-dark(#fff6f5,#2b1216)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow-x:clip}
+main{display:grid;grid-template-columns:minmax(0,1fr);min-height:100vh}
+button,input{font:inherit;color:inherit}button{cursor:pointer;min-height:44px;border:0;background:none;border-radius:12px}
+button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid #ffcf3f;outline-offset:2px}
+.dial{background:var(--red);color:#fff;padding:20px 16px 28px}.in{max-width:360px;margin:auto}
+h1{font-size:20px;line-height:1.2;margin:0;font-weight:600}h2{font-size:20px;margin:0;font-weight:600}
+.dial header{display:flex;justify-content:space-between;align-items:center}
+.dial header button{font-weight:600;padding:0 12px;margin-right:-12px}
+#num{width:100%;border:0;background:none;color:#fff;font-size:clamp(28px,8.5vw,36px);font-weight:600;text-align:center;padding:8px 0;border-bottom:2px solid #ffffff80;border-radius:0}
+#num::placeholder{color:#ffffffb8;font-weight:400;font-size:22px}
+#hint{min-height:48px;margin:8px 0;text-align:center;font-size:15px}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.keys button{background:var(--key);color:var(--keyink);font-size:26px;font-weight:600;height:58px}
+.keys button:active{transform:translateY(2px)}
+.big{width:100%;height:60px;margin-top:14px;background:var(--go);color:var(--goink);font-size:19px;font-weight:700}
+.live{text-align:center;padding:36px 0 8px}.live strong{display:block;font-size:30px;line-height:1.15;overflow-wrap:anywhere}
+ol{list-style:none;padding:0;margin:24px 0;text-align:left}ol li{padding:12px 0;border-top:1px solid #ffffff55;opacity:.7}
+ol li.on{opacity:1;font-weight:700;font-size:18px}ol li.ok::after{content:" ✓"}
+.side{padding:24px max(16px,4vw) 40px}.side section{max-width:620px;margin:0 auto 32px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.txt{font-weight:600;padding:0 10px;text-decoration:underline;text-underline-offset:4px}
+.row{display:flex;align-items:center;border-top:1px solid var(--line);gap:4px}
+.row .pick{flex:1;text-align:left;padding:10px 0}.row b{display:block;font-weight:600;overflow-wrap:anywhere}.row span,.none{color:var(--soft);font-size:15px}
+form{display:grid;gap:12px;padding:14px 0}label{display:grid;gap:4px;font-size:15px;font-weight:600}
+form input,#find{height:46px;width:100%;border:1px solid var(--soft);border-radius:10px;background:var(--field);padding:0 12px;font-size:16px;font-weight:400}
+form .act{display:flex;gap:8px}form .act button[type=submit]{background:var(--ink);color:var(--bg);padding:0 20px;font-weight:600}
+#msg{background:#ffcf3f;color:#24090c;padding:12px 16px;border-radius:12px;margin:12px 0 0;font-size:15px}
+@media(min-width:680px){main{grid-template-columns:minmax(330px,42%) minmax(0,1fr)}.dial{padding-top:32px}.side{padding-top:32px}}
+@media(prefers-reduced-motion:reduce){.keys button:active{transform:none}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.alt{background:var(--key);color:var(--keyink)}.alt[aria-pressed=true]{background:#ffcf3f;color:#24090c}
+#state{margin:6px 0 18px;font-variant-numeric:tabular-nums}#key{color:var(--ink)}
+@media(max-width:679px){main{grid-template-rows:auto 1fr}}
+.hbtns{display:flex;align-items:center;gap:14px}.dial header .chip{margin-right:0;background:#ffcf3f;color:#24090c;border:0;border-radius:999px;padding:9px 14px;font-weight:700;text-decoration:none;white-space:nowrap}
+#how{margin:0 0 16px}
+.show{display:flex!important;align-items:center;gap:10px;margin-bottom:18px}.show input{width:20px!important;height:20px;min-height:0;margin:0}
+.dial header h1,.dial header button{white-space:nowrap}

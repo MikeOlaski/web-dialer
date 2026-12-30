@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Web dialer</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob: https://*.twilio.com; connect-src 'self' https://web-dialer-9161.twil.io https://*.twilio.com wss://*.twilio.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#d92b3a"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css"></head><body>
+<main>
+<div class="dial"><div class="in">
+ <header><h1>Web dialer</h1><div class="hbtns"><button id="install" class="chip" hidden>Install app</button><button id="forget" hidden>Sign out</button></div></header>
+ <p id="how" hidden>In Chrome, open the menu (three dots, top right), then choose <b>Add to Home screen</b> and <b>Install</b>.</p>
+ <p id="msg" role="alert" hidden></p>
+ <form id="login" hidden><p>Enter your access key once on this device.</p>
+  <label>Access key<input id="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+  <label class="show"><input id="show" type="checkbox">Show key</label>
+  <button class="big" type="submit" id="enter">Sign in</button></form>
+ <div id="pad" hidden>
+  <input id="num" type="tel" inputmode="tel" autocomplete="off" aria-label="Number to call" placeholder="Number or paste">
+  <p id="hint" aria-live="polite"></p><div class="keys" id="keys"></div>
+  <button class="big" id="call" disabled>Call</button></div>
+ <div class="live" id="live" hidden><strong id="who"></strong><p id="state" aria-live="polite"></p>
+  <div class="keys" id="tones"></div>
+  <div class="two"><button class="big alt" id="mute" aria-pressed="false">Mute</button><button class="big" id="end">End call</button></div></div>
+</div></div>
+<div class="side" id="side" hidden>
+ <section><div class="bar"><h2>Contacts</h2><button class="txt" id="add">Add contact</button></div>
+  <form id="cform" hidden><label>Name<input id="c-name" maxlength="80" required></label><label>Number<input id="c-num" type="tel" required></label>
+  <div class="act"><button type="submit">Save contact</button><button type="button" id="ccancel">Cancel</button></div></form>
+  <div id="contacts"></div></section>
+ <section><h2>Recent calls</h2><div id="recent"></div></section>
+</div></main>
+<script src="twilio-voice-2.19.2.min.js"></script><script src="app.js"></script>
+</body></html>
