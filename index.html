@@ -36,6 +36,9 @@
  <div id="ola-ask"><button>Has anybody called?</button><button>What did the scout find?</button><button>Is the scout working?</button><button>What's on my shortlist?</button></div>
  <form id="ola-form"><textarea id="ola-in" rows="1" maxlength="8000" aria-label="Message to Ola" placeholder="Ask, or paste job links"></textarea><button type="submit" id="ola-send">Send</button></form>
  <div class="ola-b"><button class="big" id="ola-go">Talk to Ola</button><div class="two" id="ola-live" hidden><button class="big alt" id="ola-mute" aria-pressed="false">Mute</button><button class="big end" id="ola-end">End call</button></div></div></dialog>
+<dialog id="info" aria-labelledby="info-h"><div class="bar"><h2 id="info-h"></h2><button class="txt" id="info-x">Done</button></div>
+ <p id="info-who"></p><dl id="info-d" aria-live="polite"></dl><div class="two" id="info-do"><button class="big" id="info-call">Call again</button><button class="big alt" id="info-text">Text</button></div>
+ <div id="info-said"></div></dialog>
 <dialog id="menu" aria-labelledby="menu-h"><div class="bar"><h2 id="menu-h">Settings</h2><button class="txt" id="menu-x">Close</button></div>
  <div id="sound" hidden><label id="in-l"><span>Sound</span><select id="in"></select></label><label id="out-l" hidden><span>Speaker</span><select id="out"></select></label></div>
  <p class="none" id="nosound">Speaker and headset choices appear here after your first call.</p>

@@ -21,7 +21,7 @@ async function pass(k){
  if(!r.ok)throw Error('The sign-in service did not answer. Try again in a minute.');
  return (await r.json()).token;
 }
-function signOut(why){key=null;olaClear();$('ola').close();store.set('wd-key',null);device?.destroy();device=null;say(why);view()}
+function signOut(why){key=null;log=null;logErr='';logAt=0;$('info').close();olaClear();$('ola').close();store.set('wd-key',null);device?.destroy();device=null;say(why);view()}
 async function ready(){
  const t=await pass(key);
  if(device){device.updateToken(t);return device}
@@ -67,11 +67,12 @@ function hint(){
 }
 // Install prompt: shown only when the browser says the page can be installed. "Not now" hides it for a week.
 let offer=null;
+let log=null,logErr='',logAt=0,open=null,infoWait=0;
 function banner(){$('inst').hidden=!offer||!key||!!call||Date.now()<store.get('wd-later',0);$('sound').hidden=!key||!$('in').options[1];$('nosound').hidden=!$('sound').hidden}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();offer=e;banner()});
 addEventListener('appinstalled',()=>{offer=null;banner()});
 // Footer: one screen at a time on a phone. On a wide window everything is visible and the footer is hidden by the stylesheet.
-function go(t){document.body.dataset.tab=t;for(const b of $('tabs').children)b.dataset.to===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');scrollTo(0,0)}
+function go(t){document.body.dataset.tab=t;for(const b of $('tabs').children)b.dataset.to===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');scrollTo(0,0);if(t==='recents')history30()}
 for(const b of $('tabs').children)b.onclick=()=>b.dataset.to==='ola'?openOla():go(b.dataset.to);
 function openOla(){if(!sess&&!olaBusy)olaLine('Your private assistant');olaUi();$('ola').showModal();$('ola-log').scrollTop=1e9}
 function view(){banner();$('tabs').hidden=!key||!!call;if(!key||call)go('keypad');
@@ -80,7 +81,48 @@ function view(){banner();$('tabs').hidden=!key||!!call;if(!key||call)go('keypad'
  const fill=(box,items,none)=>box.replaceChildren(...(items.length?items:[el('p','none',none)]));
  fill($('contacts'),[...contacts].sort((a,b)=>a.name.localeCompare(b.name)).map(c=>{const x=el('button','txt','Delete');x.setAttribute('aria-label','Delete '+c.name);
   x.onclick=()=>{if(x.textContent==='Delete'){x.textContent='Confirm';setTimeout(()=>x.textContent='Delete',4000);return}contacts=contacts.filter(o=>o!==c);store.set('wd-contacts',contacts);view()};return row(c.name,nice(c.number),c.number,[x])}),'No contacts on this device yet.');
- fill($('recent'),calls.map(c=>row(label(c.to),`${c.result}, ${when(c.at)}`,c.to)),'No calls yet.');
+ const from=log||calls.map(c=>({kind:'out',who:c.to,at:c.at,was:c.result}));
+ fill($('recent'),from.map(c=>{const x=c.sid||c.id?el('button','txt','Details'):null,sub=[c.kind==='in'?'Job line':c.kind==='ola'?'Chat':'',result(c),when(c.at),cost(c)].filter(Boolean).join(', ');
+  x?.setAttribute('aria-label',`Details of ${named(c)}, ${when(c.at)}`);if(x)x.onclick=()=>info(c);const r=row(named(c),sub,c.who,x?[x]:[]);if(x&&!allowed(c.who))r.firstChild.onclick=()=>info(c);return r}),'No calls in the last 30 days.');
+ if(logErr)$('recent').prepend(el('p','none',logErr));if(key&&!log&&!logErr)history30();
+}
+// Call history and costs, read from Twilio through /history. Nothing from it is kept on this device.
+const named=c=>c.kind==='ola'?'Ola':/^\+[1-9]\d{6,14}$/.test(c.who||'')&&c.who!=='+266696687'?label(c.who):'Hidden number';
+const live=c=>['queued','initiated','ringing','in-progress'].includes(c.status);
+const result=c=>c.was||(c.seconds?dur(c.seconds):live(c)?'In progress':({busy:'Busy','no-answer':c.kind==='in'?'Missed':'Not answered',canceled:'Cancelled',failed:'Failed'})[c.status]||'Not answered');
+const money=(v,u='USD')=>`${u==='USD'?'$':u+' '}${v.toFixed(4).replace(/0{1,2}$/,'')}`;
+const cost=c=>{const t=(c.twilio||0)+(c.ai||0);return c.twilio==null&&c.ai==null?'':money(t,c.unit)};
+async function history30(){
+ if(!key||Date.now()-logAt<15000)return;logAt=Date.now();
+ try{const j=await texting({},'history');if(!key)return;log=j.calls;logErr=''}catch(e){if(!key)return;logErr=log?'':`${e.message} Showing calls made on this device.`}
+ if(!call)view();
+}
+function drawInfo(){
+ const c=open,line=(k,v)=>[el('dt','',k),el('dd','',v)],d=new Date(c.at),known=/^\+/.test(c.who||'');
+ $('info-h').textContent=c.just?'Call ended':c.kind==='ola'?'Chat with Ola':c.kind==='in'?'Call to the job line':'Call';
+ $('info-who').textContent=c.kind==='ola'?c.title||'Ola':named(c);
+ $('info-d').replaceChildren(...[
+  ...(known&&label(c.who)!==nice(c.who)?line('Number',nice(c.who)):[]),
+  ...(c.seconds||c.was?line('Length',result(c)):line('Result',result(c))),
+  ...line('Started',d.toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})),
+  ...(c.kind==='ola'?[]:line(c.ai==null?'Cost':'Twilio cost',c.twilio!=null&&!c.waiting?money(c.twilio,c.unit):c.waiting||live(c)?'Waiting for Twilio':c.failed?'Did not load':c.seconds?'Not listed by Twilio':'None listed')),
+  ...(c.ai!=null?line('ElevenLabs cost',money(c.ai)):[]),
+  ...(c.ai!=null&&c.twilio!=null?line('Total',cost(c)):[])]);
+ $('info-do').hidden=!allowed(c.who);$('info-call').textContent=c.kind==='in'?'Call back':'Call again';
+ const s=$('info-said'),talk=c.said?.length?c.said.map(m=>{const b=el('div',(m.who==='ola')===(c.kind!=='ola')?'b out':'b');b.append(el('p','',m.text));return b}):null;
+ s.replaceChildren(...(talk?[el('h3','','What was said'),...talk]:c.report?[el('h3','','Message'),el('p','note',c.report)]:c.loading&&c.kind!=='out'?[el('p','none','Loading')]:c.failed?[el('p','none',c.failed)]:[]));
+}
+function info(c,just=false){
+ clearTimeout(infoWait);const me=open={...c,just,loading:true};drawInfo();if(!$('info').open)$('info').showModal();$('info').scrollTop=0;
+ let n=0;const more=async()=>{
+  try{const j=await texting(me.id?{ola:me.id}:{sid:me.sid},'history');if(open!==me)return;
+   const keep=live(j)||(!j.seconds&&me.seconds)?{seconds:me.seconds,at:me.at,who:me.who,status:me.status}:{was:''};Object.assign(me,j,keep,{failed:'',loading:false});if(live(j)||!j.seconds&&me.seconds)me.waiting=true;
+  }catch(e){if(open!==me)return;me.failed=e.message;me.loading=false}
+  drawInfo();
+  // Twilio puts the price in its log a little after the call. Look again for about 10 minutes, while this is open.
+  if(me.waiting&&n<14)infoWait=setTimeout(more,[3,5,10,15,30][n++]*1000||60000);else if(just){logAt=0;history30()}
+ };
+ if(just)infoWait=setTimeout(more,1500);else more();
 }
 const state=t=>$('state').textContent=t;
 async function awake(on){try{if(on)lock=await navigator.wakeLock?.request('screen');else{await lock?.release();lock=null}}catch{}}
@@ -193,7 +235,9 @@ function done(c){
  if(call!==c)return;clearInterval(tick);awake(false);hold(false);using=null;device?.audio?.unsetInputDevice?.().catch(()=>{});
  const result=meta.since?dur(Math.round((Date.now()-meta.since)/1000)):meta.error?'Failed':'Not answered';
  calls=[{to:meta.to,at:meta.at,result},...calls].slice(0,30);store.set('wd-calls',calls);
+ const ended={kind:'out',sid:c.parameters?.CallSid,who:meta.to,at:meta.at,seconds:meta.since?Math.round((Date.now()-meta.since)/1000):0,status:meta.since?'completed':'no-answer',was:result,waiting:true},ok=!meta.error;
  call=null;meta=null;view();$('hint').textContent=`Call ended. ${result}.`;
+ setTimeout(()=>{logAt=0;history30()},4000);if(ended.sid&&ok)info(ended,true);
 }
 
 const pad=(box,keys,press)=>$(box).append(...keys.map(k=>{const b=el('button','',k);b.type='button';if(k==='⌫')b.setAttribute('aria-label','Delete last digit');b.onclick=()=>press(k);return b}));
@@ -206,6 +250,8 @@ $('compose').onsubmit=async e=>{e.preventDefault();const to=norm($('num').value)
  sending=true;$('send').disabled=true;$('send').textContent='Sending';say();
  try{await texting({to,body});$('body').value='';$('body').oninput();$('thread').dataset.n='';await texts();clearTimeout(poll);poll=setTimeout(texts,3000)}catch(x){say(x.message)}
  sending=false;$('send').disabled=false;$('send').textContent='Send'};
+$('info').onclose=()=>{if($('info').open)return;open=null;clearTimeout(infoWait)};$('info-x').onclick=()=>$('info').close();$('info').onclick=e=>{if(e.target===$('info'))$('info').close()};
+$('info-call').onclick=()=>{const n=open?.who;$('info').close();$('num').value=nice(n);go('keypad');start()};$('info-text').onclick=()=>{const n=open?.who;$('info').close();$('num').value=nice(n);go('keypad');setMode('text')};
 $('dots').onclick=()=>{devices();$('menu').showModal()};$('menu-x').onclick=()=>$('menu').close();$('menu').onclick=e=>{if(e.target===$('menu'))$('menu').close()};
 $('num').onkeydown=e=>{if(e.key==='Enter'){if(mode==='call')start();else $('num').blur()}};$('call').onclick=()=>start();$('ola-w').onclick=openOla;$('ola-go').onclick=talk;$('ola-end').onclick=()=>sess?.endSession();$('ola-x').onclick=()=>$('ola').close();
 $('ola').onclose=()=>sess?.endSession();$('ola-form').onsubmit=e=>{e.preventDefault();tell($('ola-in').value)};
@@ -222,7 +268,7 @@ $('login').onsubmit=async e=>{e.preventDefault();$('enter').disabled=true;say();
 $('show').onchange=()=>{$('key').type=$('show').checked?'text':'password'};
 $('add').onclick=()=>{$('c-num').value=$('num').value;$('cform').hidden=false;$('c-name').focus()};$('ccancel').onclick=()=>{$('cerr').hidden=true;$('cform').hidden=true;$('cform').reset()};
 $('cform').onsubmit=e=>{e.preventDefault();const number=norm($('c-num').value),name=$('c-name').value.trim();if(!name||!number){$('cerr').textContent='Give a name, and a number with + and the country code.';$('cerr').hidden=false;return};contacts=[...contacts.filter(c=>c.number!==number),{name,number}];store.set('wd-contacts',contacts);$('cerr').hidden=true;$('cform').hidden=true;$('cform').reset();view()};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(call||sess)awake(true);if(!call)texts()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(call||sess)awake(true);if(!call){texts();history30()}});
 // QR sign-in: the code sits after the # so it is never sent as part of the web address, and is removed from the address bar at once.
 async function scan(){
  const m=/^#qr=(\d{10}\.[0-9a-f]{64})$/.exec(location.hash);if(!m)return;
